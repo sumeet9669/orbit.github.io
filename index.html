@@ -1461,7 +1461,8 @@ const SCENE = (() => {
   function init(el, tex) {
     if (typeof THREE === "undefined") return false;
     T = THREE; host = el;
-    renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    try { renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" }); }
+    catch (e) { T = null; renderer = null; return false; }                // no WebGL here: the 2D views still work
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setClearColor(0x03050a, 1);
     scene = new T.Scene(); camera = new T.PerspectiveCamera(45, 1, 0.005, 20000);
