@@ -2003,8 +2003,9 @@ const IMAGERY = (() => {
       const d = pixels(img); let add = 0;
       for (let q = 0; q < d.length; q += 4) {
         if (a[q + 3] || d[q + 3] < 200) continue;
-        const g = e.kind === "nisar" ? 0.55 * d[q] + 0.45 * d[q + 1] : (d[q] + d[q + 1] + d[q + 2]) / 3;   // false colour → grey backscatter
-        a[q] = a[q + 1] = a[q + 2] = clamp(g * 1.08, 0, 255); a[q + 3] = 255; add++;
+        if (d[q] === d[q + 1] && d[q + 1] === d[q + 2] && d[q] > 150 && d[q] < 245) continue;           // flat grey = masked (layover, shadow) or no data
+        const g = e.kind === "nisar" ? 0.55 * d[q] + 0.45 * d[q + 1] : 0.4 * d[q] + 0.4 * d[q + 1] + 0.2 * d[q + 2];   // false colour → grey backscatter
+        a[q] = a[q + 1] = a[q + 2] = 255 * Math.pow(g / 255, 1.35); a[q + 3] = 255; add++;
       }
       if (add < 300) continue;
       cov += add; e.dates.push(c.date); cx.putImageData(acc, 0, 0); e.cover = cov / 65536; e.ver++; stat.ver++;
@@ -2706,7 +2707,7 @@ const EXAMPLES = [
 // ------------------------------------------------------------------ state
 const KEY = "orbit-planner-v2";
 const S = { P: Object.assign({}, OSM.DEFAULT), lonT: 78, eng: false, sel: null, OUT: null, sim: Date.now(), playing: true,
-  orate: 60, vrate: 1 / 50, vmode: null, vlive: true, real: { on: false, set: "hls", sar: "s1", sharp: true, date: new Date().toISOString().slice(0, 10), detail: 0 }, aim: null, lead: 0, lrate: 1, look: "ahead", ocam: "earth", model: "auto", vW: 2000, clouds: 35, vgsd: 3, tRef: Date.now(), mkey: "0" };
+  orate: 60, vrate: 1 / 50, vmode: null, vlive: true, real: { on: true, set: "hls", sar: "s1", sharp: true, date: new Date().toISOString().slice(0, 10), detail: 0 }, aim: null, lead: 0, lrate: 1, look: "ahead", ocam: "earth", model: "auto", vW: 2000, clouds: 35, vgsd: 3, tRef: Date.now(), mkey: "0" };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.P) { Object.assign(S.P, s.P); S.lonT = s.lonT ?? 78; S.eng = !!s.eng; } } catch (e) {}
 try { const q = new URLSearchParams(location.search).get("m"); if (q) { const s = JSON.parse(decodeURIComponent(escape(atob(q)))); Object.assign(S.P, s.P || {}); if (s.lonT != null) S.lonT = s.lonT; } } catch (e) {}
 if (!PT.includes(S.P.ptype)) S.P.ptype = PT[0]; if (!L.includes(S.P.launch)) S.P.launch = L[0];
