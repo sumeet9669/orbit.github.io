@@ -2072,8 +2072,9 @@ const IMAGERY = (() => {
     if (r.sharp) r.res = L.eox.res;
     return r;
   }
-  /* Real-data sharpening: keep the dated 30 m colours and add the 10 m fine detail of the cloud-free mosaic,
-     out = blur30(picture) + (mosaic − blur30(mosaic)). Where the picture is the mosaic itself this returns the mosaic. */
+  /* Real-data sharpening: keep the dated 30 m colours and add the 10 m brightness detail of the cloud-free mosaic,
+     out = blur30(picture) + w·(mosaic − blur30(mosaic)), with w near 1 where the two agree at 30 m and near 0 where the
+     ground has changed (snow, crops, construction), so old texture is not stamped on new ground. */
   function sharpen(cx, g, deps) {
     const W = cx.canvas.width, H = cx.canvas.height, f = Math.min(1, g.gpx / 30), w2 = Math.max(2, Math.round(W * f)), h2 = Math.max(2, Math.round(H * f));
     const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -2085,7 +2086,13 @@ const IMAGERY = (() => {
       const b = mk(W, H), bx = b.getContext("2d", { willReadFrequently: true }); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = "high"; bx.drawImage(s2, 0, 0, W, H); return bx.getImageData(0, 0, W, H).data; };
     cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
     const C = cx.getImageData(0, 0, W, H), c = C.data, cb = blur(cx.canvas), e = ex.getImageData(0, 0, W, H).data, eb = blur(E);
-    for (let q = 0; q < c.length; q += 4) for (let k = 0; k < 3; k++) c[q + k] = clamp(cb[q + k] + (e[q + k] - eb[q + k]), 0, 255);
+    const Y = (d, q) => 0.3 * d[q] + 0.59 * d[q + 1] + 0.11 * d[q + 2];
+    for (let q = 0; q < c.length; q += 4) {
+      // brightness detail only, and only where the dated pass and the mosaic agree on the ground (no snow-vs-rock, no new buildings)
+      const yc = Y(cb, q), ye = Y(eb, q), dy = Y(e, q) - ye, diff = Math.abs(yc - ye) / 22, w = Math.exp(-diff * diff) * (yc > 200 ? 0.4 : 1);
+      const add = clamp(w * dy, -40, 40);
+      c[q] = clamp(cb[q] + add, 0, 255); c[q + 1] = clamp(cb[q + 1] + add, 0, 255); c[q + 2] = clamp(cb[q + 2] + add, 0, 255);
+    }
     cx.putImageData(C, 0, 0); cx.restore();
     return true;
   }
