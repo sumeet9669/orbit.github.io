@@ -265,12 +265,13 @@ input[type=range]{width:100%;accent-color:var(--co);height:30px;margin:0}
     <div class="seg closeOnly" id="vmode"><button type="button" data-m="optical">Camera (optical)</button><button type="button" data-m="sar">Radar (SAR)</button></div>
     <div class="closeOnly"><div class="seg" id="vsrc"><button type="button" data-s="syn">Synthetic ground</button><button type="button" data-s="real">Real imagery</button></div>
       <div id="realBox" hidden>
-        <p class="sm mute" style="margin:6px 0 0">Free imagery, loaded live: for each patch of ground, NASA's catalogue is asked which Sentinel-2 and Landsat passes exist, and the newest clear pixel on or before the date is kept (clouds and their shadows are skipped by comparing passes). Radar uses real Sentinel-1 or NISAR passes.</p>
-        <div class="f wide" id="rSetC" style="border:0;padding:8px 0 0"><select id="rSet" aria-label="Optical imagery"><option value="hls">Newest clear Sentinel-2 / Landsat, 30 m (HLS)</option><option value="eox">Sentinel-2 cloud-free mosaic 2025, 10 m (sharpest)</option><option value="viirs">VIIRS daily, about 375 m</option></select></div>
-        <div class="f wide" id="rSarC" style="border:0;padding:8px 0 0" hidden><select id="rSar" aria-label="Radar data"><option value="s1">Real Sentinel-1 radar, C band, 30 m (OPERA RTC)</option><option value="nisar">Real NISAR radar, L band, about 20 m</option><option value="est">Estimated from the optical picture</option></select></div>
+        <p class="sm mute" style="margin:6px 0 0">Free imagery, loaded live from ESA, NASA, JAXA and national mapping agencies: for each patch of ground the catalogues are asked which passes exist, and the newest clear pixel on or before the date is kept (clouds and their shadows are skipped by comparing passes).</p>
+        <p class="hint" id="rAerNote" style="font-size:12px;color:var(--mute);margin:4px 0 0" hidden></p>
+        <div class="f wide" id="rSetC" style="border:0;padding:8px 0 0"><select id="rSet" aria-label="Optical imagery"><option value="best">Sharpest available: aerial photo where published, else Sentinel-2 10 m</option><option value="s2">Newest clear Sentinel-2, 10 m (ESA Copernicus)</option><option value="hls">Newest clear Sentinel-2 + Landsat, 30 m (NASA HLS)</option><option value="eox">Sentinel-2 cloud-free mosaic 2025, 10 m (EOX)</option><option value="viirs">VIIRS daily, about 375 m (NOAA / NASA)</option></select></div>
+        <div class="f wide" id="rSarC" style="border:0;padding:8px 0 0" hidden><select id="rSar" aria-label="Radar data"><option value="s1pc">Real Sentinel-1 radar, C band, 10 m (ESA Copernicus)</option><option value="s1">Real Sentinel-1 radar, 30 m (NASA OPERA RTC)</option><option value="nisar">Real NISAR radar, L band (NASA–ISRO)</option><option value="palsar">Real ALOS-2 PALSAR-2 radar, L band, 25 m yearly mosaic (JAXA)</option><option value="est">Estimated from the optical picture</option></select></div>
         <label class="tg" id="rSharpC" style="margin-top:6px"><input type="checkbox" id="rSharp"> Sharpen with 10 m detail from the 2025 mosaic (when the camera is finer than 30 m)</label>
         <label class="tg" style="margin-top:6px">Imagery up to <input type="date" id="rDate" style="min-height:34px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:2px 8px"></label>
-        <p class="hint" style="font-size:12px;color:var(--mute);margin:2px 0 0">The newest clear pass on or before this date is used, looking back up to six months (radar: four). Pointing at a place sets this to the pass date, or today if the pass is still to come. Gaps are filled from the 2025 cloud-free Sentinel-2 mosaic.</p>
+        <p class="hint" style="font-size:12px;color:var(--mute);margin:2px 0 0">The newest clear pass on or before this date is used, looking back up to six months (radar: four). Pointing at a place sets this to the pass date, or today if the pass is still to come. Gaps are filled from the 2025 cloud-free Sentinel-2 mosaic. ISRO's own Cartosat (50 cm–1 m), LISS and EOS-04 imagery can be viewed on <a href="https://bhuvan-app1.nrsc.gov.in/bhuvan2d/bhuvan/bhuvan2d.php" target="_blank" rel="noopener">Bhuvan</a>; ISRO's servers don't let other sites load it.</p>
         <div class="ctl" id="rDetC"><div class="lab"><b>Add simulated detail below 30 m</b><output id="rDetO"></output></div><input type="range" id="rDet" min="0" max="100" aria-label="Simulated detail"><div class="hint">Off (0%) shows only real pixels. Free imagery stops at 10–30 m; above 0% texture from the synthetic model is added below that, only on real 10–30 m pixels, and never buildings outside cities. Not used on real radar.</div></div>
         <p class="sm" id="rStat" style="margin:6px 0 0"></p>
       </div></div>
@@ -495,7 +496,7 @@ footer{border-top:1px solid var(--line);padding:18px clamp(14px,3vw,36px) 40px;c
     <p class="lead">Each choice in the planner, first in one plain sentence, then the engineering: what it is, how it changes the orbit, typical values and a worked example. Sources: SMAD (R1), Fortescue (R2), New SMAD (R35), FCC and IADC rules.</p>
     <div id="lgrps"></div>
   </div>
-  <footer>Earth imagery: NASA Blue Marble and Black Marble (NASA Earth Observatory, public domain); real imagery in the sensor close-up from NASA GIBS and CMR: HLS (Harmonized Landsat Sentinel-2, NASA LP DAAC, contains modified Copernicus Sentinel data), VIIRS corrected reflectance, OPERA RTC-S1 (NASA JPL / ASF, contains modified Copernicus Sentinel-1 data) and NISAR GCOV (NASA/ISRO, ASF); Sentinel-2 cloudless 2025 by EOX IT Services GmbH (s2maps.eu, contains modified Copernicus Sentinel data 2025, CC BY-NC-SA 4.0). Satellite models: NASA 3D Resources. Map outlines: Natural Earth. Orbit Planner uses the same model as the Orbit_Selector sheet of the Mission Design Tool (v10), checked against the reference model on 16 test missions. Numbers are first-pass estimates for trade studies; synthetic ground scenes and detail are labelled as such. </footer>
+  <footer>Earth imagery: NASA Blue Marble and Black Marble (NASA Earth Observatory, public domain); real imagery in the sensor close-up from NASA GIBS and CMR: HLS (Harmonized Landsat Sentinel-2, NASA LP DAAC, contains modified Copernicus Sentinel data), VIIRS corrected reflectance, OPERA RTC-S1 (NASA JPL / ASF, contains modified Copernicus Sentinel-1 data) and NISAR GCOV (NASA/ISRO, ASF); Sentinel-2 cloudless 2025 by EOX IT Services GmbH (s2maps.eu, contains modified Copernicus Sentinel data 2025, CC BY-NC-SA 4.0); Sentinel-2 L2A and Sentinel-1 RTC (contains modified Copernicus Sentinel data), ALOS-2 PALSAR-2 mosaic (© JAXA) and NAIP (USDA) through the Microsoft Planetary Computer; aerial photos © swisstopo, basemap.at (CC BY 4.0), Beeldmateriaal.nl / PDOK (CC BY 4.0), IGN France (Licence Ouverte), PNOA © IGN Spain (CC BY 4.0), GSI Japan, Spatial Services NSW (CC BY 4.0). Satellite models: NASA 3D Resources. Map outlines: Natural Earth. Orbit Planner uses the same model as the Orbit_Selector sheet of the Mission Design Tool (v10), checked against the reference model on 16 test missions. Numbers are first-pass estimates for trade studies; synthetic ground scenes and detail are labelled as such. </footer>
 </section>
 
 <dialog id="tip"><button class="x" type="button" aria-label="Close" id="tipX">✕</button><div id="tipBody"></div></dialog>
@@ -1837,6 +1838,10 @@ const SCENE = (() => {
 </script>
 <script>
 /* Real Earth imagery for the sensor close-up, fetched in the browser (all free, no key):
+     · Sentinel-2 L2A true colour, 10 m, and Sentinel-1 RTC radar, 10 m (ESA Copernicus), plus JAXA's ALOS-2 PALSAR-2 yearly
+       L-band mosaic and USDA NAIP aerial photos, through Microsoft's Planetary Computer (STAC search + rendered tiles).
+     · National aerial photo services with open licences (Switzerland, Austria, Netherlands, France, Spain, Japan, NSW):
+       8–50 cm, used for the sharpest close-ups where they exist.
      · HLS (Harmonized Landsat and Sentinel-2), true colour, 30 m, from NASA GIBS. For each 256-px web-mercator tile the
        planner asks NASA's catalogue (CMR) which Sentinel-2 and Landsat passes exist up to the chosen date (up to six
        months back), fetches the newest ones, and keeps for every pixel the newest observation that is not cloud or
@@ -1860,11 +1865,29 @@ const IMAGERY = (() => {
     v20: { id: "VIIRS_NOAA20_CorrectedReflectance_TrueColor", tms: "GoogleMapsCompatible_Level9", z: 9, ext: "jpg", res: 375, name: "VIIRS NOAA-20" },
     s1: { id: "OPERA_L2_Radiometric_Terrain_Corrected_SAR_Sentinel-1", tms: "GoogleMapsCompatible_Level12", z: 12, ext: "png", res: 30, name: "Sentinel-1 (OPERA RTC)", cmr: "collection_concept_id=C2777436413-ASF" },
     nisar: { id: "NISAR_L2_Geocoded_Polarimetric_Covariance", tms: "GoogleMapsCompatible_Level13", z: 13, ext: "png", res: 20, name: "NISAR (GCOV)", cmr: "collection_concept_id=C3622241360-ASF" },
-    eox: { z: 14, res: 10, name: `Sentinel-2 cloudless ${EOXY} (EOX)` } };
-  const LB_OPT = 183, LB_SAR = 120, MAXOBS = 6, MAXQ = 6, MAXT = 220;
+    eox: { z: 14, res: 10, name: `Sentinel-2 cloudless ${EOXY} (EOX)` },
+    // Microsoft Planetary Computer (free, no key): STAC search for the passes, server-rendered web-mercator tiles per pass
+    s2: { z: 15, res: 10, name: "Sentinel-2 L2A (Copernicus)", coll: "sentinel-2-l2a", cc: true, q: "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png" },
+    s1pc: { z: 15, res: 10, name: "Sentinel-1 RTC (Copernicus)", coll: "sentinel-1-rtc", q: "assets=vv&rescale=0%2C0.35&nodata=0&format=png" },
+    palsar: { z: 13, res: 25, name: "ALOS-2 PALSAR-2 yearly mosaic (JAXA)", coll: "alos-palsar-mosaic", q: "assets=HH&rescale=0%2C8000&nodata=0&format=png" },
+    naip: { z: 18, res: 0.6, name: "NAIP aerial photo (USDA)", coll: "naip", q: "assets=image&asset_bidx=image%7C1%2C2%2C3&nodata=0&format=png" } };
+  /* National aerial photo services that any web page may use (open licences): far sharper than any free satellite.
+     First match wins, so small countries come before the large boxes that overlap them. */
+  const AER = [
+    { id: "ch", name: "SWISSIMAGE, swisstopo", credit: "© swisstopo", res: 0.1, z: 19, bb: [5.95, 45.82, 10.49, 47.81], url: (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg` },
+    { id: "at", name: "basemap.at orthophoto", credit: "basemap.at, CC BY 4.0", res: 0.3, z: 19, bb: [9.53, 46.37, 17.16, 49.02], url: (z, x, y) => `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/${z}/${y}/${x}.jpeg` },
+    { id: "nl", name: "PDOK aerial photo, Netherlands", credit: "Beeldmateriaal.nl / PDOK, CC BY 4.0", res: 0.08, z: 19, bb: [3.31, 50.75, 7.23, 53.56], url: (z, x, y) => `https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg` },
+    { id: "fr", name: "BD ORTHO, IGN France", credit: "IGN, Licence Ouverte", res: 0.2, z: 19, bb: [-5.2, 41.3, 9.6, 51.15], url: (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}` },
+    { id: "es", name: "PNOA, IGN Spain", credit: "PNOA © IGN, CC BY 4.0", res: 0.25, z: 19, bb: [-9.4, 35.9, 4.4, 43.9], url: (z, x, y) => `https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&VERSION=1.0.0&Layer=OI.OrthoimageCoverage&Style=default&Format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix=${z}&TileRow=${y}&TileCol=${x}` },
+    { id: "jp", name: "seamless photo, GSI Japan", credit: "GSI Japan (地理院タイル)", res: 0.2, z: 18, bb: [122.9, 24.0, 154.0, 45.6], url: (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${z}/${x}/${y}.jpg` },
+    { id: "nsw", name: "NSW imagery, Spatial Services", credit: "© Spatial Services NSW, CC BY 4.0", res: 0.1, z: 19, bb: [140.99, -37.51, 153.64, -28.15], url: (z, x, y) => `https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/tile/${z}/${y}/${x}` },
+    { id: "us", name: "NAIP, USDA (via Planetary Computer)", credit: "USDA NAIP, public domain", res: 0.6, z: 18, bb: [-124.8, 24.4, -66.9, 49.4], pc: true }];
+  const aerialFor = (lat, lon) => AER.find(a => lon >= a.bb[0] && lon <= a.bb[2] && lat >= a.bb[1] && lat <= a.bb[3]) || null;
+  const PCS = "https://planetarycomputer.microsoft.com/api/stac/v1/search", PCT = "https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/";
+  const LB_OPT = 183, LB_SAR = 120, MAXOBS = 6, MAXQ = 6, MAXT = 420;
   const tiles = new Map();                 // key → entry (LRU)
   const queue = []; let inflight = 0;
-  const stat = { ok: 0, fail: 0, empty: 0, loading: 0, blocked: false, ver: 0, cmrOk: 0, cmrFail: 0, eoxOk: 0, eoxFail: 0 };
+  const stat = { ok: 0, fail: 0, empty: 0, loading: 0, blocked: false, ver: 0, cmrOk: 0, cmrFail: 0, eoxOk: 0, eoxFail: 0, pcOk: 0, pcFail: 0 };
   let base = null;                         // equirectangular Blue Marble canvas or image
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -1913,6 +1936,22 @@ const IMAGERY = (() => {
     const n = 2 ** z, lat = v => Math.atan(Math.sinh(Math.PI * (1 - 2 * v / n))) / D2R, ix = 0.02;
     return [(x + ix) / n * 360 - 180, lat(y + 1 - ix), (x + 1 - ix) / n * 360 - 180, lat(y + ix)];
   }
+  // Planetary Computer catalogue: passes of a collection over a box, newest first (shares the catalogue queue with CMR)
+  const pcCache = new Map();
+  function pcItems(ly, bb, t1, days) {
+    const key = `${ly.coll}|${bb.map(v => v.toFixed(3)).join(",")}|${t1}|${days}`;
+    if (pcCache.has(key)) return pcCache.get(key);
+    const body = { collections: [ly.coll], bbox: bb, datetime: `${day(t1, days)}T00:00:00Z/${t1}T23:59:59Z`, limit: 40, sortby: [{ field: "properties.datetime", direction: "desc" }],
+      fields: { include: ["id", "properties.datetime", "properties.eo:cloud_cover"], exclude: ["assets", "links", "geometry"] } };
+    if (ly.cc) body.query = { "eo:cloud_cover": { lt: 80 } };
+    const p = new Promise(res => { cmrQ.push(() => fetch(PCS, { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error("pc " + r.status))).then(j => {
+        const out = (j.features || []).map(f => { const pr = f.properties || {}; return { id: f.id, date: String(pr.datetime || pr.start_datetime || "").slice(0, 10), cc: pr["eo:cloud_cover"] != null ? +pr["eo:cloud_cover"] : null }; }).filter(c => c.date && c.date <= t1);
+        stat.pcOk++; res(out);
+      }).catch(() => { stat.pcFail++; pcCache.delete(key); res(null); })); cmrRun(); });
+    pcCache.set(key, p); return p;
+  }
+  const pcUrl = (ly, id, z, x, y) => `${PCT}${z}/${x}/${y}@1x?collection=${ly.coll}&item=${encodeURIComponent(id)}&${ly.q}`;
   const byDate = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
   const probe = (t1, n, lys) => { const out = []; for (let k = 0; k < n; k++) for (const ly of lys) out.push({ date: day(t1, k), ly, cc: null }); return out; };
   function entry(kind, z, x, y, date, pri) {
@@ -1922,7 +1961,7 @@ const IMAGERY = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 256;
     e = { key, kind, z, x, y, c, ver: 0, done: false, cover: 0, dates: [], pri };
     tiles.set(key, e); while (tiles.size > MAXT) tiles.delete(tiles.keys().next().value);
-    ({ hls: buildHLS, viirs: buildVIIRS, eox: buildEOX, s1: buildSAR, nisar: buildSAR })[kind](e, date);
+    (kind.startsWith("aer:") ? buildAER : { hls: buildHLS, viirs: buildVIIRS, eox: buildEOX, s1: buildSAR, nisar: buildSAR, s2: buildS2, s1pc: buildPCSAR, palsar: buildPCSAR }[kind])(e, date);
     return e;
   }
   async function buildVIIRS(e, date) {   // VIIRS: NOAA-21 first, then NOAA-20 and the day before for swath gaps (black)
@@ -2013,6 +2052,68 @@ const IMAGERY = (() => {
     }
     e.done = true; e.ver++; stat.ver++;
   }
+  async function buildS2(e, date) {       // Sentinel-2 at 10 m: newest clear pixel across the recent passes, as for HLS
+    const t1 = date > todayISO() ? todayISO() : date, list = await pcItems(L.s2, tileBox(e.z, e.x, e.y), t1, LB_OPT);
+    e.catalogue = list !== null;
+    const cands = (list || []).sort(byDate), order = cands.filter(c => c.cc == null || c.cc <= 30).concat(cands.filter(c => c.cc != null && c.cc > 30));
+    const stack = []; let tries = 0;
+    for (const c of order) {
+      if (stack.length >= 5 || tries >= 10) break;
+      tries++;
+      const { img } = await load(pcUrl(L.s2, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+      const d = pixels(img); let n = 0; for (let q = 3; q < d.length; q += 4) if (d[q] > 200) n++;
+      if (n < 300) continue;
+      stack.push({ d: new Uint8ClampedArray(d), date: c.date, name: "Sentinel-2" }); stack.sort(byDate);
+      composite(e, stack);
+      if (stack.length >= 3 && e.cover > 0.985 && e.multi > 0.97) break;
+    }
+    e.done = true; e.ver++; stat.ver++;
+  }
+  async function buildPCSAR(e, date) {   // Sentinel-1 RTC (10 m) or the JAXA PALSAR-2 yearly mosaic: newest pass first, older ones fill
+    const ly = L[e.kind], t1 = date > todayISO() ? todayISO() : date;
+    const list = await pcItems(ly, tileBox(e.z, e.x, e.y), t1, e.kind === "palsar" ? 365 * 12 : LB_SAR);
+    e.catalogue = list !== null;
+    const cx = e.c.getContext("2d", { willReadFrequently: true }), acc = cx.createImageData(256, 256), a = acc.data;
+    let cov = 0, tries = 0;
+    for (const c of (list || []).sort(byDate)) {
+      if (tries++ >= 6) break;
+      const { img } = await load(pcUrl(ly, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+      const d = pixels(img); let add = 0;
+      for (let q = 0; q < d.length; q += 4) {
+        if (a[q + 3] || d[q + 3] < 200 || d[q] === 0) continue;
+        const v = e.kind === "s1pc" ? 255 * Math.sqrt(d[q] / 255) : d[q];      // linear backscatter → amplitude-like grey
+        a[q] = a[q + 1] = a[q + 2] = v; a[q + 3] = 255; add++;
+      }
+      if (add < 300) continue;
+      cov += add; e.dates.push(e.kind === "palsar" ? c.date.slice(0, 4) : c.date); cx.putImageData(acc, 0, 0); e.cover = cov / 65536; e.ver++; stat.ver++;
+      if (e.cover > 0.985) break;
+    }
+    e.done = true; e.ver++; stat.ver++;
+  }
+  async function buildAER(e) {           // national aerial photo tile (or NAIP passes from the Planetary Computer)
+    const a = AER.find(x => "aer:" + x.id === e.kind), cx = e.c.getContext("2d", { willReadFrequently: true });
+    if (a.pc) {
+      const list = await pcItems(L.naip, tileBox(e.z, e.x, e.y), todayISO(), 365 * 8), acc = cx.createImageData(256, 256), q0 = acc.data; let cov = 0, tries = 0;
+      for (const c of (list || []).sort(byDate)) {
+        if (tries++ >= 4) break;
+        const { img } = await load(pcUrl(L.naip, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+        const d = pixels(img); let add = 0;
+        for (let q = 0; q < d.length; q += 4) if (!q0[q + 3] && d[q + 3] > 200) { q0[q] = d[q]; q0[q + 1] = d[q + 1]; q0[q + 2] = d[q + 2]; q0[q + 3] = 255; add++; }
+        if (!add) continue;
+        cov += add; e.dates.push(c.date.slice(0, 4)); cx.putImageData(acc, 0, 0); e.cover = cov / 65536; e.ver++; stat.ver++;
+        if (e.cover > 0.985) break;
+      }
+    } else {
+      const { img } = await load(a.url(e.z, e.x, e.y), e.pri);
+      if (img) {
+        const d = pixels(img); let m = 0, v = 0, k = 0;
+        for (let q = 0; q < d.length; q += 64) { const l = (d[q] + d[q + 1] + d[q + 2]) / 3; m += l; v += l * l; k++; }
+        m /= k; const sd = Math.sqrt(Math.max(0, v / k - m * m));
+        if (sd > 3 || (m > 15 && m < 240)) { cx.drawImage(img, 0, 0, 256, 256); e.cover = 1; e.dates = [a.name]; e.ver++; stat.ver++; }   // blank (outside coverage) tiles are skipped
+      }
+    }
+    e.done = true; e.ver++; stat.ver++;
+  }
   // ------------------------------------------------------------------ geometry
   const mercX = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
   const mercY = (lat, z) => { const p = clamp(lat, -85, 85) * D2R; return (1 - Math.log(Math.tan(p) + 1 / Math.cos(p)) / Math.PI) / 2 * 256 * 2 ** z; };
@@ -2034,12 +2135,13 @@ const IMAGERY = (() => {
   }
   function zFor(lat, mpp, zmax) { return clamp(Math.round(Math.log2(2 * Math.PI * RE * 1000 * Math.cos(lat * D2R) / (256 * mpp))), 1, zmax); }
   function drawLayer(cx, g, kind, zmax, res, date, deps, pri) {
-    const z = Math.min(zmax, zFor(g.lat, Math.max(g.gpx, res * 0.8), zmax)), n = 2 ** z, cs = corners(g);
+    const diag = 2 * Math.hypot(g.W / 2, g.TH / 2) * 1.05, zcap = Math.floor(Math.log2(11 * 2 * Math.PI * RE * 1000 * Math.cos(g.lat * D2R) / diag));   // at most ~12 × 12 tiles
+    const z = clamp(Math.min(zmax, zcap, zFor(g.lat, Math.max(g.gpx, res * 0.8), zmax)), 1, zmax), n = 2 ** z, cs = corners(g);
     const X0 = mercX(g.lon, z), Y0 = mercY(g.lat, z), sm = 2 * Math.PI * RE * 1000 * Math.cos(g.lat * D2R) / (256 * n);
     const xs = cs.map(([, lo]) => { let x = mercX(lo, z) / 256; while (x - X0 / 256 > n / 2) x -= n; while (X0 / 256 - x > n / 2) x += n; return x; }), ys = cs.map(([la]) => mercY(la, z) / 256);   // unwrapped across the antimeridian
     const x0 = Math.floor(Math.min(...xs)), x1 = Math.floor(Math.max(...xs)), y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(n - 1, Math.floor(Math.max(...ys)));
     const out = { drawn: 0, best: 0, cover: 0, n: 0, d0: null, d1: null };
-    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 48) return out;
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 160) return out;
     aff(cx, g, X0, Y0, sm, sm);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       const wx = ((tx % n) + n) % n, e = entry(kind, z, wx, ty, date, pri);
@@ -2068,6 +2170,14 @@ const IMAGERY = (() => {
       const h = drawLayer(cx, g, "hls", 12, 30, o.date, deps, 3); r.hlsCover = h.cover;
       if (h.drawn && h.cover > 0.05) { r.res = Math.max(r.res === 20000 ? 0 : r.res, 30); r.src = "hls"; merge(r, h); }
       if (o.sharp !== false && r.src === "hls" && r.fill && g.gpx < 20) r.sharp = sharpen(cx, g, deps);
+    }
+    if (o.dataset === "s2" || o.dataset === "best") {
+      const h = drawLayer(cx, g, "s2", L.s2.z, L.s2.res, o.date, deps, 3); r.hlsCover = h.cover;
+      if (h.drawn && h.cover > 0.05) { r.res = L.s2.res; r.src = "s2"; merge(r, h); }
+    }
+    if (o.dataset === "best") {          // aerial photo on top where a national survey publishes one
+      const a = aerialFor(g.lat, g.lon);
+      if (a) { const k = drawLayer(cx, g, "aer:" + a.id, a.z, a.res, "", deps, 4); if (k.drawn && k.cover > 0.3) { r.res = a.res; r.src = "aer"; r.aer = a.name; r.aerYear = k.d1; } }
     }
     cx.restore();
     if (r.sharp) r.res = L.eox.res;
@@ -2099,7 +2209,7 @@ const IMAGERY = (() => {
   }
   // real radar for one strip, into a transparent canvas (grey); pixels left transparent have no radar pass
   function drawSAR(cx, g, o) {
-    const deps = [], r = { deps, res: 20000, d0: null, d1: null, cover: 0, drawn: 0 }, kind = o.sar === "nisar" ? "nisar" : "s1", ly = L[kind];
+    const deps = [], r = { deps, res: 20000, d0: null, d1: null, cover: 0, drawn: 0 }, kind = { s1: "s1", nisar: "nisar", palsar: "palsar" }[o.sar] || "s1pc", ly = L[kind];
     cx.save(); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
     const s = drawLayer(cx, g, kind, ly.z, ly.res, o.date, deps, 3); cx.restore();
     r.drawn = s.drawn; r.cover = s.cover; if (s.drawn) { r.res = ly.res; merge(r, s); }
@@ -2127,8 +2237,8 @@ const IMAGERY = (() => {
     return "soil";
   }
   function setBase(img) { base = img; }
-  function reset() { tiles.clear(); queue.length = 0; cmrCache.clear(); stat.ok = stat.fail = stat.empty = stat.cmrOk = stat.cmrFail = stat.eoxOk = stat.eoxFail = 0; stat.blocked = false; }
-  return { drawStrip, drawSAR, stale, pending, sarOf, classify, pickClear, setBase, stat, dest, reset, LAYERS: L, LOOKBACK: LB_OPT, LB_SAR, EOXY };
+  function reset() { tiles.clear(); queue.length = 0; cmrCache.clear(); pcCache.clear(); stat.ok = stat.fail = stat.empty = stat.cmrOk = stat.cmrFail = stat.eoxOk = stat.eoxFail = stat.pcOk = stat.pcFail = 0; stat.blocked = false; }
+  return { drawStrip, drawSAR, stale, pending, sarOf, classify, pickClear, setBase, stat, dest, reset, aerialFor, AER, LAYERS: L, LOOKBACK: LB_OPT, LB_SAR, EOXY };
 })();
 if (typeof module !== "undefined") module.exports = { IMAGERY };
 
@@ -2396,7 +2506,7 @@ const PAYLOAD = (() => {
         x.globalCompositeOperation = "source-over"; }
     } else if (!SAR && info.sunEl < 12) { x.fillStyle = `rgba(30,20,10,${(12 - Math.max(-4, info.sunEl)) / 16 * 0.45})`; x.fillRect(0, 0, tw, th); }
     const sarReal = sr && sr.frac > 0.02 ? { frac: sr.frac, res: sr.res, d0: sr.d0, d1: sr.d1 } : null;
-    return { c, info, deps: sr ? r.deps.concat(sr.deps) : r.deps, res: r.res, d0: r.d0, d1: r.d1, src: r.src, fill: r.fill, sharp: !!r.sharp, hlsCover: r.hlsCover, sarReal, at: performance.now(), detail };
+    return { c, info, deps: sr ? r.deps.concat(sr.deps) : r.deps, res: r.res, d0: r.d0, d1: r.d1, src: r.src, aer: r.aer, aerYear: r.aerYear, fill: r.fill, sharp: !!r.sharp, hlsCover: r.hlsCover, sarReal, at: performance.now(), detail };
   }
   function init(canvas) { cv = canvas; cx = cv.getContext("2d"); }
   function render(P) {
@@ -2417,7 +2527,7 @@ const PAYLOAD = (() => {
       cx.drawImage(t.c, 0, (yTop - top) * scale, dispW, P.TH * scale + 1);
       if (P.s >= idx * P.TH && P.s < top) info = t.info;
       if (real && t.deps) { real.res = Math.min(real.res, t.res); real.detail = real.detail || t.detail; if (IMAGERY.pending(t.deps)) real.pending = true;
-        const rk = { bm: 0, viirs: 1, eox: 2, hls: 3 }; if ((rk[t.src] || 0) > (rk[real.src] || 0)) real.src = t.src; real.fill = real.fill || t.fill; real.sharp = real.sharp || t.sharp; real.hlsCover += t.hlsCover || 0; real.nT++;
+        const rk = { bm: 0, viirs: 1, eox: 2, hls: 3, s2: 4, aer: 5 }; if ((rk[t.src] || 0) > (rk[real.src] || 0)) real.src = t.src; if (t.aer) { real.aer = t.aer; real.aerYear = t.aerYear; } real.fill = real.fill || t.fill; real.sharp = real.sharp || t.sharp; real.hlsCover += t.hlsCover || 0; real.nT++;
         if (t.sarReal) { const s = real.sar || (real.sar = { frac: 0, n: 0, res: t.sarReal.res, d0: null, d1: null }); s.frac += t.sarReal.frac; s.n++;
           if (t.sarReal.d0 && (!s.d0 || t.sarReal.d0 < s.d0)) s.d0 = t.sarReal.d0; if (t.sarReal.d1 && (!s.d1 || t.sarReal.d1 > s.d1)) s.d1 = t.sarReal.d1; }
         if (t.d0 && (!real.d0 || t.d0 < real.d0)) real.d0 = t.d0; if (t.d1 && (!real.d1 || t.d1 > real.d1)) real.d1 = t.d1; }
@@ -2707,7 +2817,7 @@ const EXAMPLES = [
 // ------------------------------------------------------------------ state
 const KEY = "orbit-planner-v2";
 const S = { P: Object.assign({}, OSM.DEFAULT), lonT: 78, eng: false, sel: null, OUT: null, sim: Date.now(), playing: true,
-  orate: 60, vrate: 1 / 50, vmode: null, vlive: true, real: { on: true, set: "hls", sar: "s1", sharp: true, date: new Date().toISOString().slice(0, 10), detail: 0 }, aim: null, lead: 0, lrate: 1, look: "ahead", ocam: "earth", model: "auto", vW: 2000, clouds: 35, vgsd: 3, tRef: Date.now(), mkey: "0" };
+  orate: 60, vrate: 1 / 50, vmode: null, vlive: true, real: { on: true, set: "best", sar: "s1pc", sharp: true, date: new Date().toISOString().slice(0, 10), detail: 0 }, aim: null, lead: 0, lrate: 1, look: "ahead", ocam: "earth", model: "auto", vW: 2000, clouds: 35, vgsd: 3, tRef: Date.now(), mkey: "0" };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.P) { Object.assign(S.P, s.P); S.lonT = s.lonT ?? 78; S.eng = !!s.eng; } } catch (e) {}
 try { const q = new URLSearchParams(location.search).get("m"); if (q) { const s = JSON.parse(decodeURIComponent(escape(atob(q)))); Object.assign(S.P, s.P || {}); if (s.lonT != null) S.lonT = s.lonT; } } catch (e) {}
 if (!PT.includes(S.P.ptype)) S.P.ptype = PT[0]; if (!L.includes(S.P.launch)) S.P.launch = L[0];
@@ -3027,7 +3137,8 @@ function buildViewUI() {
 // real places to point at, for the real-imagery close-up
 const SITES = [["Ahmedabad", 23.03, 72.58], ["Rann of Kutch", 23.85, 70.2], ["Mumbai port", 18.95, 72.93], ["Dubai, Palm Jumeirah", 25.112, 55.139], ["Nile delta farms", 30.75, 31.05],
   ["Sahara dunes, Erg Chebbi", 31.15, -3.98], ["Singapore Strait", 1.22, 103.88], ["Tokyo", 35.68, 139.76], ["Rotterdam port", 51.95, 4.07], ["New York", 40.71, -74.0],
-  ["Amazon forest", -3.4, -60.6], ["Salar de Uyuni", -20.13, -67.49], ["Everest", 27.99, 86.93], ["Sydney", -33.86, 151.21]];
+  ["Amazon forest", -3.4, -60.6], ["Salar de Uyuni", -20.13, -67.49], ["Everest", 27.99, 86.93], ["Sydney", -33.86, 151.21],
+  ["Paris, Eiffel Tower", 48.8584, 2.2945], ["Zurich", 47.3769, 8.5417]];
 function aimAt(site) {
   const [name, lat, lon] = site; if (ORBkey !== S.mkey) { ORB = orbit0(); ORBkey = S.mkey; }
   const p = S.P, offn = isImg(p) ? p.offn : 30, need = vmode() === "optical" ? 10 : -90;
@@ -3046,19 +3157,23 @@ function realStatus(real, m) {
   const span = (a, b) => a ? (a === b ? ` from ${a}` : ` from ${a} to ${b}`) : "";
   const future = S.aim && new Date(S.aim.tca).toISOString().slice(0, 10) > todayISO();
   const parts = [], hc = real.nT ? real.hlsCover / real.nT : 0;
+  const SARN = { s1pc: "Sentinel-1 at 10 m (ESA Copernicus)", s1: "Sentinel-1 at 30 m (NASA OPERA)", nisar: "NISAR, L band (NASA–ISRO)", palsar: "ALOS-2 PALSAR-2 L-band yearly mosaic at 25 m (JAXA)" };
+  const SARB = { s1pc: "Sentinel-1", s1: "Sentinel-1", nisar: "NISAR", palsar: "ALOS-2 PALSAR-2" };
   if (m === "sar" && S.real.sar === "est") {
-    parts.push(`Radar look estimated from the optical picture (${real.src === "hls" ? "Sentinel-2 / Landsat" : real.src === "eox" ? `the ${IMAGERY.EOXY} Sentinel-2 mosaic` : real.src === "viirs" ? "VIIRS" : "Blue Marble"}), not real radar data`);
+    parts.push(`Radar look estimated from the optical picture, not real radar data`);
     $("ovSim").textContent = "Radar estimated from optical";
   } else if (m === "sar") {
-    const sr = real.sar, nm = S.real.sar === "nisar" ? LY.nisar.name : LY.s1.name, f = sr ? sr.frac / sr.n : 0;
-    parts.push(sr ? `Real radar: ${nm}${span(sr.d0, sr.d1)}${f < 0.97 ? `, ${Math.round(f * 100)}% of the picture (the rest estimated from the optical image)` : ""}` : real.pending ? `Looking for ${nm} passes…` : `No ${nm} pass found here in the ${IMAGERY.LB_SAR} days before ${S.real.date}: radar look estimated from the optical image`);
-    $("ovSim").textContent = sr ? `Real radar · ${S.real.sar === "nisar" ? "NISAR" : "Sentinel-1"}${sr.d1 ? " · " + sr.d1 : ""}` : "Radar estimated from optical";
+    const sr = real.sar, nm = SARN[S.real.sar] || SARN.s1pc, f = sr ? sr.frac / sr.n : 0, lb = S.real.sar === "palsar" ? "years" : `${IMAGERY.LB_SAR} days`;
+    parts.push(sr ? `Real radar: ${nm}${span(sr.d0, sr.d1)}${f < 0.97 ? `, ${Math.round(f * 100)}% of the picture (the rest estimated from the optical image)` : ""}` : real.pending ? `Looking for ${nm} passes…` : `No ${nm} pass found here in the ${lb} before ${S.real.date}: radar look estimated from the optical image`);
+    $("ovSim").textContent = sr ? `Real radar · ${SARB[S.real.sar] || "Sentinel-1"}${sr.d1 ? " · " + sr.d1 : ""}` : "Radar estimated from optical";
   } else {
-    if (real.src === "hls") parts.push(`Real Sentinel-2 / Landsat at 30 m (HLS), newest clear pixels${span(real.d0, real.d1)}${real.sharp ? `, sharpened with 10 m detail from the ${IMAGERY.EOXY} cloud-free mosaic` : ""}${hc < 0.97 && real.fill ? `; gaps from that mosaic` : ""}`);
-    else if (real.src === "eox") parts.push(S.real.set === "eox" ? `Real Sentinel-2 cloud-free mosaic of ${IMAGERY.EOXY} at 10 m (EOX)` : `No clear Sentinel-2 / Landsat pass here in the six months before ${S.real.date}${real.pending ? " yet" : ""}: showing the ${IMAGERY.EOXY} cloud-free Sentinel-2 mosaic (10 m)`);
+    if (real.src === "aer") parts.push(`Aerial photo from the national survey (${real.aer}${real.aerYear && /^\d{4}$/.test(real.aerYear) ? ", " + real.aerYear : ""}), sharper than any free satellite; satellite imagery around it`);
+    else if (real.src === "s2") parts.push(`Real Sentinel-2 at 10 m (ESA Copernicus, via Microsoft Planetary Computer), newest clear pixels${span(real.d0, real.d1)}${hc < 0.97 && real.fill ? `; gaps from the ${IMAGERY.EOXY} cloud-free mosaic` : ""}`);
+    else if (real.src === "hls") parts.push(`Real Sentinel-2 / Landsat at 30 m (HLS), newest clear pixels${span(real.d0, real.d1)}${real.sharp ? `, sharpened with 10 m detail from the ${IMAGERY.EOXY} cloud-free mosaic` : ""}${hc < 0.97 && real.fill ? `; gaps from that mosaic` : ""}`);
+    else if (real.src === "eox") parts.push(S.real.set === "eox" ? `Real Sentinel-2 cloud-free mosaic of ${IMAGERY.EOXY} at 10 m (EOX)` : `No clear Sentinel-2 pass here in the six months before ${S.real.date}${real.pending ? " yet" : ""}: showing the ${IMAGERY.EOXY} cloud-free Sentinel-2 mosaic (10 m)`);
     else if (real.src === "viirs") parts.push(`Real VIIRS at about 375 m${span(real.d0, real.d1)}`);
     else parts.push("Blue Marble only (no tile here yet)");
-    $("ovSim").textContent = real.src === "hls" ? `Real imagery · ${real.d1 || ""}${real.sharp ? " · sharpened" : ""}` : real.src === "eox" ? `Real imagery · ${IMAGERY.EOXY} mosaic` : real.src === "viirs" ? `Real imagery · VIIRS ${real.d1 || ""}` : "NASA imagery loading";
+    $("ovSim").textContent = real.src === "aer" ? `Aerial photo · ${real.aer.split(",").pop().trim()}` : real.src === "s2" ? `Real Sentinel-2 · ${real.d1 || ""}` : real.src === "hls" ? `Real imagery · ${real.d1 || ""}${real.sharp ? " · sharpened" : ""}` : real.src === "eox" ? `Real imagery · ${IMAGERY.EOXY} mosaic` : real.src === "viirs" ? `Real imagery · VIIRS ${real.d1 || ""}` : "Real imagery loading";
   }
   if (real.detail) { parts.push("with simulated detail added below 30 m"); $("ovSim").textContent += " + simulated detail"; }
   el.innerHTML = `${real.pending ? `<span style="color:var(--sun)">Loading tiles (${st.loading} to go)…</span> ` : ""}${parts.join(", ")}.${future ? ` The pass is still to come, so this is the newest imagery up to today.` : ""}${st.cmrFail && !st.cmrOk ? " NASA's catalogue didn't answer, so only the last few weeks were searched." : ""}`;
@@ -3077,7 +3192,9 @@ function viewPanel() {
   $("rDetC").hidden = g >= 25; $("rDet").value = Math.round(S.real.detail * 100); $("rDetO").textContent = Math.round(S.real.detail * 100) + "%";
   $("ovSim").textContent = S.vlive ? "Live 3D view · NASA imagery" : S.real.on ? "Real imagery" : "Simulated scene";
   $("rSetC").hidden = m === "sar"; $("rSarC").hidden = m !== "sar"; $("rSharpC").hidden = m === "sar" || S.real.set !== "hls";
-  $("closeTxt").textContent = S.real.on ? "Real ground, seen through your sensor: the newest clear Sentinel-2 and Landsat imagery (or real Sentinel-1 / NISAR radar) up to the pass date, resampled to your resolution. It scrolls as the satellite flies, or holds on a place you point at."
+  const ac = S.real.on && !S.vlive ? IMAGERY.aerialFor(...(S.aim ? [S.aim.lat, S.aim.lon] : [0, 0])) : null; $("rAerNote").hidden = !(ac && m !== "sar" && S.real.set === "best");
+  if (ac) $("rAerNote").textContent = `Aerial photos here: ${ac.name} (${ac.credit}). Pick "Newest clear Sentinel-2" to see only satellite pixels.`;
+  $("closeTxt").textContent = S.real.on ? "Real ground, seen through your sensor: the newest clear Sentinel-2 pass up to the pass date (aerial photos where a national survey publishes them), or real Sentinel-1, NISAR or ALOS-2 radar, resampled to your resolution. It scrolls as the satellite flies, or holds on a place you point at."
     : "A synthetic scene sampled at your resolution and scrolling as the satellite flies. Radar sees through cloud and at night; a camera needs daylight and clear sky.";
   const v = famViz();
   $("vbanner").innerHTML = !isImg(p) ? `<div class="banner">This mission carries a ${esc(PTL[p.ptype][0].toLowerCase())} payload, not a camera. The view shows what an imager would see from the same orbit; the map shows the antenna footprint.</div>`
