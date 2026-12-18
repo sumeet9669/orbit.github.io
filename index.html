@@ -1867,8 +1867,8 @@ const IMAGERY = (() => {
     nisar: { id: "NISAR_L2_Geocoded_Polarimetric_Covariance", tms: "GoogleMapsCompatible_Level13", z: 13, ext: "png", res: 20, name: "NISAR (GCOV)", cmr: "collection_concept_id=C3622241360-ASF" },
     eox: { z: 14, res: 10, name: `Sentinel-2 cloudless ${EOXY} (EOX)` },
     // Microsoft Planetary Computer (free, no key): STAC search for the passes, server-rendered web-mercator tiles per pass
-    s2: { z: 15, res: 10, name: "Sentinel-2 L2A (Copernicus)", coll: "sentinel-2-l2a", cc: true, q: "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png" },
-    s1pc: { z: 15, res: 10, name: "Sentinel-1 RTC (Copernicus)", coll: "sentinel-1-rtc", q: "assets=vv&rescale=0%2C0.35&nodata=0&format=png" },
+    s2: { z: 14, res: 10, name: "Sentinel-2 L2A (Copernicus)", coll: "sentinel-2-l2a", cc: true, q: "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png" },
+    s1pc: { z: 14, res: 10, name: "Sentinel-1 RTC (Copernicus)", coll: "sentinel-1-rtc", q: "assets=vv&rescale=0%2C0.35&nodata=0&format=png" },
     palsar: { z: 13, res: 25, name: "ALOS-2 PALSAR-2 yearly mosaic (JAXA)", coll: "alos-palsar-mosaic", q: "assets=HH&rescale=0%2C8000&nodata=0&format=png" },
     naip: { z: 18, res: 0.6, name: "NAIP aerial photo (USDA)", coll: "naip", q: "assets=image&asset_bidx=image%7C1%2C2%2C3&nodata=0&format=png" } };
   /* National aerial photo services that any web page may use (open licences): far sharper than any free satellite.
@@ -1958,7 +1958,7 @@ const IMAGERY = (() => {
   }
   // Planetary Computer catalogue: passes of a collection over a box, newest first (shares the catalogue queue with CMR)
   const pcCache = new Map();
-  // one search per ~40 km parent tile (z10), with each pass's footprint box so a tile only asks for passes that cover it
+  // one search per ~40 km parent tile (z10); 10 m imagery is asked for at zoom 14 (about 9 m pixels), a quarter of the requests of zoom 15, with each pass's footprint box so a tile only asks for passes that cover it
   function pcItems(ly, z, x, y, t1, days) {
     const pz = Math.min(z, 10), px = x >> (z - pz), py = y >> (z - pz), bb = tileBox(pz, px, py);
     const key = `${ly.coll}|${pz}/${px}/${py}|${t1}|${days}`;
@@ -2092,7 +2092,7 @@ const IMAGERY = (() => {
     const cands = (list || []).sort(byDate), order = cands.filter(c => c.cc == null || c.cc <= 30).concat(cands.filter(c => c.cc != null && c.cc > 30));
     const stack = []; let tries = 0;
     for (const c of order) {
-      if (stack.length >= 4 || tries >= 7) break;
+      if (stack.length >= 3 || tries >= 5) break;
       tries++;
       const { img } = await pload(pcUrl(L.s2, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
       const d = pixels(img); let n = 0; for (let q = 3; q < d.length; q += 4) if (d[q] > 200) n++;
