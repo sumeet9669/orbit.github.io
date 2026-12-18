@@ -42,36 +42,16 @@ async function stac(name, base, coll, bb, dt, q, z, ll, tileq) {
   } catch (e) { row(name, "bad", "ERR " + e.name + " " + e.message); }
 }
 (async () => {
-  const PC = "https://planetarycomputer.microsoft.com/api/stac/v1", DT = "2026-09-01T00:00:00Z/2026-12-18T23:59:59Z";
-  await stac("PC Sentinel-2 L2A Ahmedabad", PC, "sentinel-2-l2a", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } }, 15, P.amd, "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png");
-  await stac("PC Sentinel-1 RTC Dubai", PC, "sentinel-1-rtc", box(...P.dxb), DT, null, 14, P.dxb, "assets=vv&rescale=0%2C0.4&format=png");
-  await stac("PC Sentinel-1 GRD Dubai", PC, "sentinel-1-grd", box(...P.dxb), DT, null, 14, P.dxb, "assets=vv&rescale=0%2C600&format=png");
-  await stac("PC NAIP New York", PC, "naip", box(...P.nyc), "2018-01-01T00:00:00Z/2026-12-18T23:59:59Z", null, 17, P.nyc, "assets=image&asset_bidx=image%7C1%2C2%2C3&format=png");
-  await stac("PC ALOS PALSAR mosaic Dubai", PC, "alos-palsar-mosaic", box(...P.dxb), "2015-01-01T00:00:00Z/2026-12-18T23:59:59Z", null, 13, P.dxb, "assets=HH&rescale=0%2C8000&format=png");
-  await stac("PC Landsat C2 L2 Ahmedabad", PC, "landsat-c2-l2", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } }, 14, P.amd, "assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55&nodata=0&format=png");
-  await stac("Earth Search S2 L2A Ahmedabad", "https://earth-search.aws.element84.com/v1", "sentinel-2-l2a", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } });
-  await img("USGS National Map imagery (USA) NYC z17", xyz("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", ...P.nyc, 17));
-  await img("GSI Japan seamless photo Tokyo z17", xyz("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", ...P.tyo, 17));
-  await img("PDOK Netherlands aerial Rotterdam z17", xyz("https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg", ...P.rtm, 17));
-  await img("swisstopo SWISSIMAGE Zurich z17", xyz("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", ...P.zrh, 17));
-  await img("IGN France ortho Paris z17", xyz("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}", ...P.par, 17));
-  await img("IGN Spain PNOA Madrid z17", xyz("https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&VERSION=1.0.0&Layer=OI.OrthoimageCoverage&Style=default&Format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}", ...P.mad, 17));
-  await img("basemap.at ortho Vienna z17", xyz("https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg", ...P.vie, 17));
-  await img("NSW imagery Sydney z17", xyz("https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/tile/{z}/{y}/{x}", ...P.syd, 17));
-  await img("Bhuvan old tilecache bhuvan_imagery2 Delhi z14", xyz("https://tile1.nrsc.gov.in/tilecache/tilecache.py/1.0.0/bhuvan_imagery2/{z}/{x}/{y}.jpg", ...P.del, 14));
-  await img("Bhuvan ras2 tilecache bhuvan_imagery2 Delhi z14", xyz("https://bhuvan-ras2.nrsc.gov.in/tilecache/tilecache.py/1.0.0/bhuvan_imagery2/{z}/{x}/{y}.jpg", ...P.del, 14));
-  await txt("Bhuvan vec3 WMS capabilities", "https://bhuvan-vec3.nrsc.gov.in/bhuvan/ows?service=WMS&version=1.1.1&request=GetCapabilities", /<Name>([^<]*(?:sat|imag|liss|carto|awifs|eos|mrs|sar|hr|mosaic|ortho)[^<]*)<\/Name>/gi);
-  await txt("Bhuvan vec2 WMTS capabilities", "https://bhuvan-vec2.nrsc.gov.in/bhuvan/gwc/service/wmts?request=GetCapabilities", /<ows:Identifier>([^<]*(?:sat|imag|liss|carto|awifs|eos|mrs|sar|hr|mosaic|ortho)[^<]*)<\/ows:Identifier>/gi);
-  await txt("Bhuvan ras1 WMTS capabilities", "https://bhuvan-ras1.nrsc.gov.in/mapcache/wmts?request=GetCapabilities", /<ows:Identifier>([^<]+)<\/ows:Identifier>/g);
-  await txt("Bhuvan ras2 WMTS capabilities", "https://bhuvan-ras2.nrsc.gov.in/mapcache/wmts?request=GetCapabilities", /<ows:Identifier>([^<]+)<\/ows:Identifier>/g);
-  await txt("Bhuvan ras2 tilecache layers", "https://bhuvan-ras2.nrsc.gov.in/tilecache/tilecache.py/1.0.0/", /<TileMap[^>]*title="([^"]+)"/g);
-  await txt("VEDAS geoserver WMS capabilities", "https://vedas.sac.gov.in/geoserver/wms?service=WMS&version=1.1.1&request=GetCapabilities", /<Name>([^<]+)<\/Name>/g);
-  await txt("Bhoonidhi STAC root", "https://bhoonidhi-api.nrsc.gov.in/data/collections", /"id"\s*:\s*"([^"]+)"/g);
-  await txt("JAXA Earth API catalog", "https://data.earth.jaxa.jp/stac/cog/v1/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
-  await txt("Maxar Open Data events", "https://maxar-opendata.s3.amazonaws.com/events/catalog.json", /"href"\s*:\s*"\.\/([^"/]+)/g);
-  await txt("Umbra open data STAC", "https://s3.us-west-2.amazonaws.com/umbra-open-data-catalog/stac/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
-  await txt("Capella open data STAC", "https://capella-open-data.s3.us-west-2.amazonaws.com/stac/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
-  await txt("ESA WorldCover (Terrascope) WMTS caps", "https://services.terrascope.be/wmts/v2?service=WMTS&request=GetCapabilities", /<ows:Identifier>(WORLDCOVER[^<]+)<\/ows:Identifier>/g);
+  const PCS = "https://planetarycomputer.microsoft.com/api/stac/v1/search";
+  for (const [lab, extra] of [["with fields", { fields: { include: ["id", "properties.datetime", "properties.eo:cloud_cover"], exclude: ["assets", "links", "geometry"] } }], ["no fields", {}]]) {
+    try { const body = Object.assign({ collections: ["sentinel-2-l2a"], bbox: [72.53, 22.98, 72.63, 23.08], datetime: "2026-06-18T00:00:00Z/2026-12-18T23:59:59Z", limit: 40, sortby: [{ field: "properties.datetime", direction: "desc" }], query: { "eo:cloud_cover": { lt: 80 } } }, extra);
+      const r = await fetch(PCS, { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const t = await r.text();
+      row("PC search " + lab, r.ok ? "ok" : "bad", "HTTP " + r.status + " · " + t.length + " chars · " + t.slice(0, 420).replace(/</g, "&lt;")); } catch (e) { row("PC search " + lab, "bad", "ERR " + e.message); }
+  }
+  for (const q of ["assets=image&asset_bidx=image%7C1%2C2%2C3&nodata=0&format=png", "assets=image&asset_bidx=image%7C1%2C2%2C3&format=png"]) {
+    const f = await stac("PC NAIP NY state", "https://planetarycomputer.microsoft.com/api/stac/v1", "naip", box(...P.nyc, 0.005), "2015-01-01T00:00:00Z/2026-12-18T23:59:59Z", null, 16, P.nyc, q);
+  }
+  await img("USGS National Map imagery z16", xyz("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", ...P.nyc, 16));
   document.getElementById("st").textContent = "done " + new Date().toISOString();
 })();
 </script></body></html>
