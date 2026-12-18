@@ -1927,6 +1927,8 @@ const IMAGERY = (() => {
       })().finally(() => { pIn--; stat.loading--; ppump(); });
     }
   }
+  // the Planetary Computer is throttling this browser: searches failing, or tiles needing retries
+  const pcSlow = () => (stat.pcFail >= 2 && stat.pcFail >= stat.pcOk) || (stat.pcTileRetry || 0) >= 4;
   const pload = (u, pri) => new Promise(res => { pq.push({ url: u, pri, done: img => res({ img }) }); ppump(); });
   let scratch = null;
   function pixels(img) {
@@ -2206,7 +2208,7 @@ const IMAGERY = (() => {
       if (h.drawn && h.cover > 0.05) { r.res = Math.max(r.res === 20000 ? 0 : r.res, 30); r.src = "hls"; merge(r, h); }
       if (o.sharp !== false && r.src === "hls" && r.fill && g.gpx < 20) r.sharp = sharpen(cx, g, deps);
     }
-    if ((o.dataset === "s2" || o.dataset === "best") && stat.pcFail >= 2 && stat.pcFail >= stat.pcOk) {     // catalogue struggling: dated 30 m HLS underneath
+    if ((o.dataset === "s2" || o.dataset === "best") && pcSlow()) {     // Planetary Computer throttling: NASA's dated 30 m HLS underneath
       const h = drawLayer(cx, g, "hls", 12, 30, o.date, deps, 2); if (h.drawn && h.cover > 0.05) { r.res = 30; r.src = "hls"; merge(r, h); }
     }
     if (o.dataset === "s2" || o.dataset === "best") {
@@ -2247,10 +2249,14 @@ const IMAGERY = (() => {
   }
   // real radar for one strip, into a transparent canvas (grey); pixels left transparent have no radar pass
   function drawSAR(cx, g, o) {
-    const deps = [], r = { deps, res: 20000, d0: null, d1: null, cover: 0, drawn: 0 }, kind = { s1: "s1", nisar: "nisar", palsar: "palsar" }[o.sar] || "s1pc", ly = L[kind];
+    const deps = [], r = { deps, res: 20000, d0: null, d1: null, cover: 0, drawn: 0, fb: false }, kind = { s1: "s1", nisar: "nisar", palsar: "palsar" }[o.sar] || "s1pc", ly = L[kind];
     cx.save(); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+    if (kind === "s1pc" && pcSlow()) {   // Planetary Computer throttling: NASA's OPERA Sentinel-1 (30 m) underneath
+      const f = drawLayer(cx, g, "s1", L.s1.z, L.s1.res, o.date, deps, 2);
+      if (f.drawn) { r.drawn = f.drawn; r.cover = f.cover; r.res = L.s1.res; r.fb = true; merge(r, f); }
+    }
     const s = drawLayer(cx, g, kind, ly.z, ly.res, o.date, deps, 3); cx.restore();
-    r.drawn = s.drawn; r.cover = s.cover; if (s.drawn) { r.res = ly.res; merge(r, s); }
+    if (s.drawn && s.cover > 0.05) { r.drawn = s.drawn; r.cover = Math.max(r.cover, s.cover); r.res = ly.res; r.fb = false; merge(r, s); }
     return r;
   }
   const stale = deps => deps.some(([e, v]) => e.ver !== v);
@@ -2275,8 +2281,8 @@ const IMAGERY = (() => {
     return "soil";
   }
   function setBase(img) { base = img; }
-  function reset() { tiles.clear(); queue.length = 0; cmrCache.clear(); pcCache.clear(); stat.ok = stat.fail = stat.empty = stat.cmrOk = stat.cmrFail = stat.eoxOk = stat.eoxFail = stat.pcOk = stat.pcFail = 0; stat.blocked = false; }
-  return { drawStrip, drawSAR, stale, pending, sarOf, classify, pickClear, setBase, stat, dest, reset, aerialFor, AER, LAYERS: L, LOOKBACK: LB_OPT, LB_SAR, EOXY };
+  function reset() { tiles.clear(); queue.length = 0; cmrCache.clear(); pcCache.clear(); stat.ok = stat.fail = stat.empty = stat.cmrOk = stat.cmrFail = stat.eoxOk = stat.eoxFail = stat.pcOk = stat.pcFail = stat.pcTileRetry = 0; stat.blocked = false; }
+  return { drawStrip, drawSAR, stale, pending, sarOf, classify, pickClear, setBase, stat, dest, reset, aerialFor, AER, pcSlow, LAYERS: L, LOOKBACK: LB_OPT, LB_SAR, EOXY };
 })();
 if (typeof module !== "undefined") module.exports = { IMAGERY };
 
@@ -2543,7 +2549,7 @@ const PAYLOAD = (() => {
         for (let q = 0; q < 900; q++) { const s = Math.max(1, 3 * k); x.fillStyle = `rgba(255,${190 + rr() * 50 | 0},110,${0.5 + rr() * 0.5})`; x.fillRect(rr() * tw, rr() * th, s, s); }
         x.globalCompositeOperation = "source-over"; }
     } else if (!SAR && info.sunEl < 12) { x.fillStyle = `rgba(30,20,10,${(12 - Math.max(-4, info.sunEl)) / 16 * 0.45})`; x.fillRect(0, 0, tw, th); }
-    const sarReal = sr && sr.frac > 0.02 ? { frac: sr.frac, res: sr.res, d0: sr.d0, d1: sr.d1 } : null;
+    const sarReal = sr && sr.frac > 0.02 ? { frac: sr.frac, res: sr.res, d0: sr.d0, d1: sr.d1, fb: sr.fb } : null;
     return { c, info, deps: sr ? r.deps.concat(sr.deps) : r.deps, res: r.res, d0: r.d0, d1: r.d1, src: r.src, aer: r.aer, aerYear: r.aerYear, fill: r.fill, sharp: !!r.sharp, hlsCover: r.hlsCover, sarReal, at: performance.now(), detail };
   }
   function init(canvas) { cv = canvas; cx = cv.getContext("2d"); }
@@ -2566,7 +2572,7 @@ const PAYLOAD = (() => {
       if (P.s >= idx * P.TH && P.s < top) info = t.info;
       if (real && t.deps) { real.res = Math.min(real.res, t.res); real.detail = real.detail || t.detail; if (IMAGERY.pending(t.deps)) real.pending = true;
         const rk = { bm: 0, viirs: 1, eox: 2, hls: 3, s2: 4, aer: 5 }; if ((rk[t.src] || 0) > (rk[real.src] || 0)) real.src = t.src; if (t.aer) { real.aer = t.aer; real.aerYear = t.aerYear; } real.fill = real.fill || t.fill; real.sharp = real.sharp || t.sharp; real.hlsCover += t.hlsCover || 0; real.nT++;
-        if (t.sarReal) { const s = real.sar || (real.sar = { frac: 0, n: 0, res: t.sarReal.res, d0: null, d1: null }); s.frac += t.sarReal.frac; s.n++;
+        if (t.sarReal) { const s = real.sar || (real.sar = { frac: 0, n: 0, res: t.sarReal.res, d0: null, d1: null }); s.frac += t.sarReal.frac; s.n++; if (t.sarReal.fb) s.fb = true;
           if (t.sarReal.d0 && (!s.d0 || t.sarReal.d0 < s.d0)) s.d0 = t.sarReal.d0; if (t.sarReal.d1 && (!s.d1 || t.sarReal.d1 > s.d1)) s.d1 = t.sarReal.d1; }
         if (t.d0 && (!real.d0 || t.d0 < real.d0)) real.d0 = t.d0; if (t.d1 && (!real.d1 || t.d1 > real.d1)) real.d1 = t.d1; }
     }
@@ -3201,14 +3207,15 @@ function realStatus(real, m) {
     parts.push(`Radar look estimated from the optical picture, not real radar data`);
     $("ovSim").textContent = "Radar estimated from optical";
   } else if (m === "sar") {
-    const sr = real.sar, nm = SARN[S.real.sar] || SARN.s1pc, f = sr ? sr.frac / sr.n : 0, lb = S.real.sar === "palsar" ? "years" : `${IMAGERY.LB_SAR} days`;
+    const sr = real.sar, nm = sr && sr.fb ? SARN.s1 + " (the Planetary Computer is limiting requests, so NASA's copy is used)" : SARN[S.real.sar] || SARN.s1pc, f = sr ? sr.frac / sr.n : 0, lb = S.real.sar === "palsar" ? "years" : `${IMAGERY.LB_SAR} days`;
     parts.push(sr ? `Real radar: ${nm}${span(sr.d0, sr.d1)}${f < 0.97 ? `, ${Math.round(f * 100)}% of the picture (the rest estimated from the optical image)` : ""}` : real.pending ? `Looking for ${nm} passes…` : `No ${nm} pass found here in the ${lb} before ${S.real.date}: radar look estimated from the optical image`);
     $("ovSim").textContent = sr ? `Real radar · ${SARB[S.real.sar] || "Sentinel-1"}${sr.d1 ? " · " + sr.d1 : ""}` : "Radar estimated from optical";
   } else {
     if (real.src === "aer") parts.push(`Aerial photo from the national survey (${real.aer}${real.aerYear && /^\d{4}$/.test(real.aerYear) ? ", " + real.aerYear : ""}), sharper than any free satellite; satellite imagery around it`);
+    else if (real.src === "hls" && S.real.set !== "hls") parts.push(`Real Sentinel-2 / Landsat at 30 m (NASA HLS), newest clear pixels${span(real.d0, real.d1)}: the Planetary Computer is limiting requests from this browser for now, so NASA's 30 m copy is used until it lets the 10 m tiles through${hc < 0.97 && real.fill ? `; gaps from the ${IMAGERY.EOXY} mosaic` : ""}`);
     else if (real.src === "s2") parts.push(`Real Sentinel-2 at 10 m (ESA Copernicus, via Microsoft Planetary Computer), newest clear pixels${span(real.d0, real.d1)}${hc < 0.97 && real.fill ? `; gaps from the ${IMAGERY.EOXY} cloud-free mosaic` : ""}`);
     else if (real.src === "hls") parts.push(`Real Sentinel-2 / Landsat at 30 m (HLS), newest clear pixels${span(real.d0, real.d1)}${real.sharp ? `, sharpened with 10 m detail from the ${IMAGERY.EOXY} cloud-free mosaic` : ""}${hc < 0.97 && real.fill ? `; gaps from that mosaic` : ""}`);
-    else if (real.src === "eox") parts.push(S.real.set === "eox" ? `Real Sentinel-2 cloud-free mosaic of ${IMAGERY.EOXY} at 10 m (EOX)` : `No clear Sentinel-2 pass here in the six months before ${S.real.date}${real.pending ? " yet" : ""}: showing the ${IMAGERY.EOXY} cloud-free Sentinel-2 mosaic (10 m)`);
+    else if (real.src === "eox") parts.push(S.real.set === "eox" ? `Real Sentinel-2 cloud-free mosaic of ${IMAGERY.EOXY} at 10 m (EOX)` : IMAGERY.pcSlow() ? `The Planetary Computer is limiting requests from this browser for now: showing the ${IMAGERY.EOXY} cloud-free Sentinel-2 mosaic (10 m) until newer passes load` : `No clear Sentinel-2 pass here in the six months before ${S.real.date}${real.pending ? " yet" : ""}: showing the ${IMAGERY.EOXY} cloud-free Sentinel-2 mosaic (10 m)`);
     else if (real.src === "viirs") parts.push(`Real VIIRS at about 375 m${span(real.d0, real.d1)}`);
     else parts.push("Blue Marble only (no tile here yet)");
     $("ovSim").textContent = real.src === "aer" ? `Aerial photo · ${real.aer.split(",").pop().trim()}` : real.src === "s2" ? `Real Sentinel-2 · ${real.d1 || ""}` : real.src === "hls" ? `Real imagery · ${real.d1 || ""}${real.sharp ? " · sharpened" : ""}` : real.src === "eox" ? `Real imagery · ${IMAGERY.EOXY} mosaic` : real.src === "viirs" ? `Real imagery · VIIRS ${real.d1 || ""}` : "Real imagery loading";
@@ -3232,7 +3239,7 @@ function viewPanel() {
   $("ovSim").textContent = S.vlive ? "Live 3D view · NASA imagery" : S.real.on ? "Real imagery" : "Simulated scene";
   $("rSetC").hidden = m === "sar"; $("rSarC").hidden = m !== "sar"; $("rSharpC").hidden = m === "sar" || S.real.set !== "hls";
   const ac = S.real.on && !S.vlive ? IMAGERY.aerialFor(...(S.aim ? [S.aim.lat, S.aim.lon] : [0, 0])) : null; $("rAerNote").hidden = !(ac && m !== "sar" && S.real.set === "best");
-  if (ac) $("rAerNote").textContent = `Aerial photos here: ${ac.name} (${ac.credit}). Pick "Newest clear Sentinel-2" to see only satellite pixels.`;
+  if (ac) $("rAerNote").textContent = `Aerial photos here: ${ac.name.split(",")[0]} (${ac.credit}). Pick "Newest clear Sentinel-2" to see only satellite pixels.`;
   $("closeTxt").textContent = S.real.on ? "Real ground, seen through your sensor: the newest clear Sentinel-2 pass up to the pass date (aerial photos where a national survey publishes them), or real Sentinel-1, NISAR or ALOS-2 radar, resampled to your resolution. It scrolls as the satellite flies, or holds on a place you point at."
     : "A synthetic scene sampled at your resolution and scrolling as the satellite flies. Radar sees through cloud and at night; a camera needs daylight and clear sky.";
   const v = famViz();
