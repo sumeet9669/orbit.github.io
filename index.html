@@ -1903,7 +1903,7 @@ const IMAGERY = (() => {
         if (r.status === 404 || r.status === 400 || r.status === 204) return null;        // no data for that day
         if (!r.ok) throw new Error("http " + r.status);
         return r.blob().then(b => createImageBitmap(b));
-      }).then(img => { stat.ok++; if (!img) stat.empty++; j.done(img); }, () => { stat.fail++; if (!stat.ok && stat.fail >= 6) stat.blocked = true; j.done(null, true); })
+      }).then(img => { stat.ok++; if (!img) stat.empty++; j.done(img); }, err => { stat.fail++; stat.lastErr = (String(err && err.message || err) + " " + j.url.split("?")[0].slice(-60)).slice(0, 140); if (!stat.ok && stat.fail >= 6) stat.blocked = true; j.done(null, true); })
         .finally(() => { clearTimeout(to); inflight--; stat.loading = inflight + queue.length; pump(); });
     }
   }
@@ -1947,8 +1947,8 @@ const IMAGERY = (() => {
     const p = new Promise(res => { cmrQ.push(() => fetch(PCS, { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(r => r.ok ? r.json() : Promise.reject(new Error("pc " + r.status))).then(j => {
         const out = (j.features || []).map(f => { const pr = f.properties || {}; return { id: f.id, date: String(pr.datetime || pr.start_datetime || "").slice(0, 10), cc: pr["eo:cloud_cover"] != null ? +pr["eo:cloud_cover"] : null }; }).filter(c => c.date && c.date <= t1);
-        stat.pcOk++; res(out);
-      }).catch(() => { stat.pcFail++; pcCache.delete(key); res(null); })); cmrRun(); });
+        stat.pcOk++; stat.pcItems = (stat.pcItems || 0) + out.length; res(out);
+      }).catch(err => { stat.pcFail++; stat.pcErr = String(err && err.message || err).slice(0, 80); pcCache.delete(key); res(null); })); cmrRun(); });
     pcCache.set(key, p); return p;
   }
   const pcUrl = (ly, id, z, x, y) => `${PCT}${z}/${x}/${y}@1x?collection=${ly.coll}&item=${encodeURIComponent(id)}&${ly.q}`;
@@ -3176,6 +3176,7 @@ function realStatus(real, m) {
     $("ovSim").textContent = real.src === "aer" ? `Aerial photo · ${real.aer.split(",").pop().trim()}` : real.src === "s2" ? `Real Sentinel-2 · ${real.d1 || ""}` : real.src === "hls" ? `Real imagery · ${real.d1 || ""}${real.sharp ? " · sharpened" : ""}` : real.src === "eox" ? `Real imagery · ${IMAGERY.EOXY} mosaic` : real.src === "viirs" ? `Real imagery · VIIRS ${real.d1 || ""}` : "Real imagery loading";
   }
   if (real.detail) { parts.push("with simulated detail added below 30 m"); $("ovSim").textContent += " + simulated detail"; }
+  if (/debug/.test(location.search)) parts.push(`[debug ok ${st.ok} empty ${st.empty} fail ${st.fail} pc ${st.pcOk}/${st.pcFail} items ${st.pcItems || 0} cmr ${st.cmrOk}/${st.cmrFail} eox ${st.eoxOk}/${st.eoxFail} pcErr ${st.pcErr || "-"} lastErr ${st.lastErr || "-"}]`);
   el.innerHTML = `${real.pending ? `<span style="color:var(--sun)">Loading tiles (${st.loading} to go)…</span> ` : ""}${parts.join(", ")}.${future ? ` The pass is still to come, so this is the newest imagery up to today.` : ""}${st.cmrFail && !st.cmrOk ? " NASA's catalogue didn't answer, so only the last few weeks were searched." : ""}`;
 }
 function viewPanel() {
