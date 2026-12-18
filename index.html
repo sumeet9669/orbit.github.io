@@ -1908,6 +1908,26 @@ const IMAGERY = (() => {
     }
   }
   const load = (u, pri) => new Promise(res => { queue.push({ url: u, pri, done: (img, err) => res({ img, err }) }); pump(); });
+  /* The Planetary Computer throttles anonymous bursts, and its "slow down" replies carry no CORS header, so they look like
+     network errors: its tiles go through their own queue, two at a time, retried with growing pauses. */
+  const pq = []; let pIn = 0;
+  function ppump() {
+    while (pIn < 2 && pq.length) {
+      pq.sort((a, b) => b.pri - a.pri); const j = pq.shift(); pIn++; stat.loading++;
+      (async () => {
+        let img = null, ok = false;
+        for (let k = 0; k < 4 && !ok; k++) {
+          if (k) await new Promise(r => setTimeout(r, 700 * 2 ** k));
+          try { const r = await fetch(j.url, { mode: "cors" }); if (r.status === 404 || r.status === 204 || r.status === 400 || r.status === 424) { ok = true; break; }
+            if (!r.ok) throw new Error("http " + r.status); img = await createImageBitmap(await r.blob()); ok = true; }
+          catch (err) { stat.pcTileRetry = (stat.pcTileRetry || 0) + 1; stat.lastErr = String(err && err.message || err).slice(0, 60); }
+        }
+        if (ok) stat.ok++; else stat.fail++;
+        j.done(img);
+      })().finally(() => { pIn--; stat.loading--; ppump(); });
+    }
+  }
+  const pload = (u, pri) => new Promise(res => { pq.push({ url: u, pri, done: img => res({ img }) }); ppump(); });
   let scratch = null;
   function pixels(img) {
     if (!scratch) { scratch = document.createElement("canvas"); scratch.width = scratch.height = 256; }
@@ -1938,18 +1958,32 @@ const IMAGERY = (() => {
   }
   // Planetary Computer catalogue: passes of a collection over a box, newest first (shares the catalogue queue with CMR)
   const pcCache = new Map();
-  function pcItems(ly, bb, t1, days) {
-    const key = `${ly.coll}|${bb.map(v => v.toFixed(3)).join(",")}|${t1}|${days}`;
-    if (pcCache.has(key)) return pcCache.get(key);
-    const body = { collections: [ly.coll], bbox: bb, datetime: `${day(t1, days)}T00:00:00Z/${t1}T23:59:59Z`, limit: 40, sortby: [{ field: "properties.datetime", direction: "desc" }],
-      fields: { include: ["id", "properties.datetime", "properties.eo:cloud_cover"], exclude: ["assets", "links", "geometry"] } };
-    if (ly.cc) body.query = { "eo:cloud_cover": { lt: 80 } };
-    const p = new Promise(res => { cmrQ.push(() => fetch(PCS, { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(r => r.ok ? r.json() : Promise.reject(new Error("pc " + r.status))).then(j => {
-        const out = (j.features || []).map(f => { const pr = f.properties || {}; return { id: f.id, date: String(pr.datetime || pr.start_datetime || "").slice(0, 10), cc: pr["eo:cloud_cover"] != null ? +pr["eo:cloud_cover"] : null }; }).filter(c => c.date && c.date <= t1);
-        stat.pcOk++; stat.pcItems = (stat.pcItems || 0) + out.length; res(out);
-      }).catch(err => { stat.pcFail++; stat.pcErr = String(err && err.message || err).slice(0, 80); pcCache.delete(key); res(null); })); cmrRun(); });
-    pcCache.set(key, p); return p;
+  // one search per ~40 km parent tile (z10), with each pass's footprint box so a tile only asks for passes that cover it
+  function pcItems(ly, z, x, y, t1, days) {
+    const pz = Math.min(z, 10), px = x >> (z - pz), py = y >> (z - pz), bb = tileBox(pz, px, py);
+    const key = `${ly.coll}|${pz}/${px}/${py}|${t1}|${days}`;
+    let p = pcCache.get(key);
+    if (!p) {
+      const body = { collections: [ly.coll], bbox: bb, datetime: `${day(t1, days)}T00:00:00Z/${t1}T23:59:59Z`, limit: 60, sortby: [{ field: "properties.datetime", direction: "desc" }],
+        fields: { include: ["id", "bbox", "properties.datetime", "properties.eo:cloud_cover"], exclude: ["assets", "links", "geometry"] } };
+      if (ly.cc) body.query = { "eo:cloud_cover": { lt: 80 } };
+      p = new Promise(res => { cmrQ.push(async () => {
+        for (let k = 0; k < 4; k++) {
+          if (k) await new Promise(r => setTimeout(r, 900 * 2 ** k));
+          try {
+            const r = await fetch(PCS, { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (!r.ok) throw new Error("pc " + r.status);
+            const j = await r.json();
+            const out = (j.features || []).map(f => { const pr = f.properties || {}; return { id: f.id, bbox: f.bbox, date: String(pr.datetime || pr.start_datetime || "").slice(0, 10), cc: pr["eo:cloud_cover"] != null ? +pr["eo:cloud_cover"] : null }; }).filter(c => c.date && c.date <= t1);
+            stat.pcOk++; stat.pcItems = (stat.pcItems || 0) + out.length; return res(out);
+          } catch (err) { stat.pcErr = String(err && err.message || err).slice(0, 80); }
+        }
+        stat.pcFail++; pcCache.delete(key); res(null);
+      }); cmrRun(); });
+      pcCache.set(key, p);
+    }
+    const tb = tileBox(z, x, y);
+    return p.then(list => list && list.filter(c => !c.bbox || (c.bbox[0] <= tb[2] && c.bbox[2] >= tb[0] && c.bbox[1] <= tb[3] && c.bbox[3] >= tb[1])));
   }
   const pcUrl = (ly, id, z, x, y) => `${PCT}${z}/${x}/${y}@1x?collection=${ly.coll}&item=${encodeURIComponent(id)}&${ly.q}`;
   const byDate = (a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
@@ -2053,31 +2087,32 @@ const IMAGERY = (() => {
     e.done = true; e.ver++; stat.ver++;
   }
   async function buildS2(e, date) {       // Sentinel-2 at 10 m: newest clear pixel across the recent passes, as for HLS
-    const t1 = date > todayISO() ? todayISO() : date, list = await pcItems(L.s2, tileBox(e.z, e.x, e.y), t1, LB_OPT);
+    const t1 = date > todayISO() ? todayISO() : date, list = await pcItems(L.s2, e.z, e.x, e.y, t1, LB_OPT);
     e.catalogue = list !== null;
     const cands = (list || []).sort(byDate), order = cands.filter(c => c.cc == null || c.cc <= 30).concat(cands.filter(c => c.cc != null && c.cc > 30));
     const stack = []; let tries = 0;
     for (const c of order) {
-      if (stack.length >= 5 || tries >= 10) break;
+      if (stack.length >= 4 || tries >= 7) break;
       tries++;
-      const { img } = await load(pcUrl(L.s2, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+      const { img } = await pload(pcUrl(L.s2, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
       const d = pixels(img); let n = 0; for (let q = 3; q < d.length; q += 4) if (d[q] > 200) n++;
       if (n < 300) continue;
-      stack.push({ d: new Uint8ClampedArray(d), date: c.date, name: "Sentinel-2" }); stack.sort(byDate);
+      stack.push({ d: new Uint8ClampedArray(d), date: c.date, name: "Sentinel-2", cc: c.cc }); stack.sort(byDate);
       composite(e, stack);
-      if (stack.length >= 3 && e.cover > 0.985 && e.multi > 0.97) break;
+      const ccs = stack.map(o => o.cc == null ? 50 : o.cc);
+      if (e.cover > 0.985 && ((stack.length === 1 && ccs[0] <= 3) || (stack.length === 2 && Math.max(...ccs) <= 15) || (stack.length >= 3 && e.multi > 0.97))) break;   // clear enough: stop asking
     }
     e.done = true; e.ver++; stat.ver++;
   }
   async function buildPCSAR(e, date) {   // Sentinel-1 RTC (10 m) or the JAXA PALSAR-2 yearly mosaic: newest pass first, older ones fill
     const ly = L[e.kind], t1 = date > todayISO() ? todayISO() : date;
-    const list = await pcItems(ly, tileBox(e.z, e.x, e.y), t1, e.kind === "palsar" ? 365 * 12 : LB_SAR);
+    const list = await pcItems(ly, e.z, e.x, e.y, t1, e.kind === "palsar" ? 365 * 12 : LB_SAR);
     e.catalogue = list !== null;
     const cx = e.c.getContext("2d", { willReadFrequently: true }), acc = cx.createImageData(256, 256), a = acc.data;
     let cov = 0, tries = 0;
     for (const c of (list || []).sort(byDate)) {
-      if (tries++ >= 6) break;
-      const { img } = await load(pcUrl(ly, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+      if (tries++ >= 5) break;
+      const { img } = await pload(pcUrl(ly, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
       const d = pixels(img); let add = 0;
       for (let q = 0; q < d.length; q += 4) {
         if (a[q + 3] || d[q + 3] < 200 || d[q] === 0) continue;
@@ -2093,10 +2128,10 @@ const IMAGERY = (() => {
   async function buildAER(e) {           // national aerial photo tile (or NAIP passes from the Planetary Computer)
     const a = AER.find(x => "aer:" + x.id === e.kind), cx = e.c.getContext("2d", { willReadFrequently: true });
     if (a.pc) {
-      const list = await pcItems(L.naip, tileBox(e.z, e.x, e.y), todayISO(), 365 * 8), acc = cx.createImageData(256, 256), q0 = acc.data; let cov = 0, tries = 0;
+      const list = await pcItems(L.naip, e.z, e.x, e.y, todayISO(), 365 * 8), acc = cx.createImageData(256, 256), q0 = acc.data; let cov = 0, tries = 0;
       for (const c of (list || []).sort(byDate)) {
         if (tries++ >= 4) break;
-        const { img } = await load(pcUrl(L.naip, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
+        const { img } = await pload(pcUrl(L.naip, c.id, e.z, e.x, e.y), e.pri); if (!img) continue;
         const d = pixels(img); let add = 0;
         for (let q = 0; q < d.length; q += 4) if (!q0[q + 3] && d[q + 3] > 200) { q0[q] = d[q]; q0[q + 1] = d[q + 1]; q0[q + 2] = d[q + 2]; q0[q + 3] = 255; add++; }
         if (!add) continue;
@@ -2170,6 +2205,9 @@ const IMAGERY = (() => {
       const h = drawLayer(cx, g, "hls", 12, 30, o.date, deps, 3); r.hlsCover = h.cover;
       if (h.drawn && h.cover > 0.05) { r.res = Math.max(r.res === 20000 ? 0 : r.res, 30); r.src = "hls"; merge(r, h); }
       if (o.sharp !== false && r.src === "hls" && r.fill && g.gpx < 20) r.sharp = sharpen(cx, g, deps);
+    }
+    if ((o.dataset === "s2" || o.dataset === "best") && stat.pcFail >= 2 && stat.pcFail >= stat.pcOk) {     // catalogue struggling: dated 30 m HLS underneath
+      const h = drawLayer(cx, g, "hls", 12, 30, o.date, deps, 2); if (h.drawn && h.cover > 0.05) { r.res = 30; r.src = "hls"; merge(r, h); }
     }
     if (o.dataset === "s2" || o.dataset === "best") {
       const h = drawLayer(cx, g, "s2", L.s2.z, L.s2.res, o.date, deps, 3); r.hlsCover = h.cover;
@@ -3176,7 +3214,7 @@ function realStatus(real, m) {
     $("ovSim").textContent = real.src === "aer" ? `Aerial photo · ${real.aer.split(",").pop().trim()}` : real.src === "s2" ? `Real Sentinel-2 · ${real.d1 || ""}` : real.src === "hls" ? `Real imagery · ${real.d1 || ""}${real.sharp ? " · sharpened" : ""}` : real.src === "eox" ? `Real imagery · ${IMAGERY.EOXY} mosaic` : real.src === "viirs" ? `Real imagery · VIIRS ${real.d1 || ""}` : "Real imagery loading";
   }
   if (real.detail) { parts.push("with simulated detail added below 30 m"); $("ovSim").textContent += " + simulated detail"; }
-  if (/debug/.test(location.search)) parts.push(`[debug ok ${st.ok} empty ${st.empty} fail ${st.fail} pc ${st.pcOk}/${st.pcFail} items ${st.pcItems || 0} cmr ${st.cmrOk}/${st.cmrFail} eox ${st.eoxOk}/${st.eoxFail} pcErr ${st.pcErr || "-"} lastErr ${st.lastErr || "-"}]`);
+  if (/debug/.test(location.search)) parts.push(`[debug ok ${st.ok} empty ${st.empty} fail ${st.fail} retries ${st.pcTileRetry || 0} pc ${st.pcOk}/${st.pcFail} items ${st.pcItems || 0} cmr ${st.cmrOk}/${st.cmrFail} eox ${st.eoxOk}/${st.eoxFail} pcErr ${st.pcErr || "-"} lastErr ${st.lastErr || "-"}]`);
   el.innerHTML = `${real.pending ? `<span style="color:var(--sun)">Loading tiles (${st.loading} to go)…</span> ` : ""}${parts.join(", ")}.${future ? ` The pass is still to come, so this is the newest imagery up to today.` : ""}${st.cmrFail && !st.cmrOk ? " NASA's catalogue didn't answer, so only the last few weeks were searched." : ""}`;
 }
 function viewPanel() {
