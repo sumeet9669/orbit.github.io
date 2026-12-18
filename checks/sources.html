@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Imagery source check</title>
+<style>body{font:13px/1.4 system-ui,sans-serif;background:#0b0f16;color:#e6e9ef;margin:16px}td,th{border-bottom:1px solid #2a3140;padding:3px 6px;vertical-align:top;text-align:left}.ok{color:#5ad19a}.bad{color:#ff7a7a}.mid{color:#f5c26b}</style></head>
+<body><h1>Imagery source check</h1><p id="st">running…</p><table><thead><tr><th>#</th><th>source</th><th>result</th></tr></thead><tbody id="out"></tbody></table>
+<script>
+const tl = (la, lo, z) => { const n = 2 ** z, p = la * Math.PI / 180; return [Math.floor((lo + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(p) + 1 / Math.cos(p)) / Math.PI) / 2 * n)]; };
+const xyz = (t, la, lo, z) => { const [x, y] = tl(la, lo, z); return t.replace("{z}", z).replace("{x}", x).replace("{y}", y).replace("{-y}", 2 ** z - 1 - y); };
+const box = (la, lo, d = 0.02) => [lo - d, la - d, lo + d, la + d];
+const P = { amd: [23.03, 72.58], nyc: [40.7484, -73.9857], tyo: [35.6812, 139.7671], rtm: [51.95, 4.07], syd: [-33.8568, 151.2153], zrh: [47.3769, 8.5417], par: [48.8584, 2.2945], mad: [40.4168, -3.7038], vie: [48.2082, 16.3738], dxb: [25.112, 55.139], del: [28.6129, 77.2295] };
+let n = 0; const out = document.getElementById("out");
+function row(name, cls, txt) { const tr = document.createElement("tr"); tr.innerHTML = `<td>${++n}</td><td>${name}</td><td class="${cls}">${txt}</td>`; out.appendChild(tr); }
+const to = (ms) => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
+async function img(name, url, opt = {}) {
+  try {
+    const r = await fetch(url, { mode: "cors", signal: to(25000), ...opt });
+    const ct = r.headers.get("content-type") || "";
+    if (!r.ok) { row(name, "bad", `HTTP ${r.status} ${ct}`); return null; }
+    const b = await r.blob(); let s = "";
+    try { const im = await createImageBitmap(b); const c = new OffscreenCanvas(im.width, im.height), x = c.getContext("2d"); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, im.width, im.height).data; let k = 0, R = 0, G = 0, B = 0, sd = 0;
+      for (let q = 0; q < d.length; q += 4) if (d[q + 3] > 200) { k++; R += d[q]; G += d[q + 1]; B += d[q + 2]; }
+      const m = k ? (R + G + B) / 3 / k : 0; for (let q = 0; q < d.length; q += 16) if (d[q + 3] > 200) sd += ((d[q] + d[q + 1] + d[q + 2]) / 3 - m) ** 2; sd = Math.sqrt(sd / Math.max(1, k / 4));
+      s = `${im.width}×${im.height} valid ${(k / (d.length / 4) * 100).toFixed(0)}% mean ${k ? [R / k, G / k, B / k].map(v => v.toFixed(0)).join("/") : "-"} sd ${sd.toFixed(0)}`; }
+    catch (e) { s = "decode failed: " + e.message; }
+    row(name, s.includes("valid 0%") || s.startsWith("decode") ? "mid" : "ok", `200 ${ct} ${b.size} B · ${s}`); return true;
+  } catch (e) { row(name, "bad", "ERR " + e.name + " " + e.message); return null; }
+}
+async function txt(name, url, re, opt = {}) {
+  try { const r = await fetch(url, { mode: "cors", signal: to(25000), ...opt }); const t = await r.text();
+    const hits = re ? [...new Set([...t.matchAll(re)].map(m => m[1]))].slice(0, 40).join(", ") : t.slice(0, 300).replace(/</g, "&lt;");
+    row(name, r.ok ? "ok" : "bad", `HTTP ${r.status} · ${t.length} chars · ${hits || "(no matches)"}`); return r.ok ? t : null;
+  } catch (e) { row(name, "bad", "ERR " + e.name + " " + e.message); return null; }
+}
+async function stac(name, base, coll, bb, dt, q, z, ll, tileq) {
+  try {
+    const body = { collections: [coll], bbox: bb, datetime: dt, limit: 5, sortby: [{ field: "properties.datetime", direction: "desc" }] }; if (q) body.query = q;
+    const r = await fetch(base + "/search", { method: "POST", mode: "cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: to(25000) });
+    if (!r.ok) { row(name + " search", "bad", "HTTP " + r.status + " " + (await r.text()).slice(0, 200)); return; }
+    const j = await r.json(), f = j.features || [];
+    row(name + " search", f.length ? "ok" : "mid", `${f.length} items · ${f.slice(0, 3).map(i => i.id + " " + (i.properties.datetime || "").slice(0, 10) + (i.properties["eo:cloud_cover"] != null ? " cc" + Math.round(i.properties["eo:cloud_cover"]) : "")).join(" | ")}`);
+    if (f.length && tileq) await img(name + " tile", xyz(`https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection=${coll}&item=${f[0].id}&${tileq}`, ll[0], ll[1], z));
+    return f;
+  } catch (e) { row(name, "bad", "ERR " + e.name + " " + e.message); }
+}
+(async () => {
+  const PC = "https://planetarycomputer.microsoft.com/api/stac/v1", DT = "2026-09-01T00:00:00Z/2026-12-18T23:59:59Z";
+  await stac("PC Sentinel-2 L2A Ahmedabad", PC, "sentinel-2-l2a", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } }, 15, P.amd, "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png");
+  await stac("PC Sentinel-1 RTC Dubai", PC, "sentinel-1-rtc", box(...P.dxb), DT, null, 14, P.dxb, "assets=vv&rescale=0%2C0.4&format=png");
+  await stac("PC Sentinel-1 GRD Dubai", PC, "sentinel-1-grd", box(...P.dxb), DT, null, 14, P.dxb, "assets=vv&rescale=0%2C600&format=png");
+  await stac("PC NAIP New York", PC, "naip", box(...P.nyc), "2018-01-01T00:00:00Z/2026-12-18T23:59:59Z", null, 17, P.nyc, "assets=image&asset_bidx=image%7C1%2C2%2C3&format=png");
+  await stac("PC ALOS PALSAR mosaic Dubai", PC, "alos-palsar-mosaic", box(...P.dxb), "2015-01-01T00:00:00Z/2026-12-18T23:59:59Z", null, 13, P.dxb, "assets=HH&rescale=0%2C8000&format=png");
+  await stac("PC Landsat C2 L2 Ahmedabad", PC, "landsat-c2-l2", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } }, 14, P.amd, "assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55&nodata=0&format=png");
+  await stac("Earth Search S2 L2A Ahmedabad", "https://earth-search.aws.element84.com/v1", "sentinel-2-l2a", box(...P.amd), DT, { "eo:cloud_cover": { lt: 20 } });
+  await img("USGS National Map imagery (USA) NYC z17", xyz("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", ...P.nyc, 17));
+  await img("GSI Japan seamless photo Tokyo z17", xyz("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", ...P.tyo, 17));
+  await img("PDOK Netherlands aerial Rotterdam z17", xyz("https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg", ...P.rtm, 17));
+  await img("swisstopo SWISSIMAGE Zurich z17", xyz("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", ...P.zrh, 17));
+  await img("IGN France ortho Paris z17", xyz("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}", ...P.par, 17));
+  await img("IGN Spain PNOA Madrid z17", xyz("https://www.ign.es/wmts/pnoa-ma?request=GetTile&service=WMTS&VERSION=1.0.0&Layer=OI.OrthoimageCoverage&Style=default&Format=image/jpeg&TileMatrixSet=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}", ...P.mad, 17));
+  await img("basemap.at ortho Vienna z17", xyz("https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg", ...P.vie, 17));
+  await img("NSW imagery Sydney z17", xyz("https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Imagery/MapServer/tile/{z}/{y}/{x}", ...P.syd, 17));
+  await img("Bhuvan old tilecache bhuvan_imagery2 Delhi z14", xyz("https://tile1.nrsc.gov.in/tilecache/tilecache.py/1.0.0/bhuvan_imagery2/{z}/{x}/{y}.jpg", ...P.del, 14));
+  await img("Bhuvan ras2 tilecache bhuvan_imagery2 Delhi z14", xyz("https://bhuvan-ras2.nrsc.gov.in/tilecache/tilecache.py/1.0.0/bhuvan_imagery2/{z}/{x}/{y}.jpg", ...P.del, 14));
+  await txt("Bhuvan vec3 WMS capabilities", "https://bhuvan-vec3.nrsc.gov.in/bhuvan/ows?service=WMS&version=1.1.1&request=GetCapabilities", /<Name>([^<]*(?:sat|imag|liss|carto|awifs|eos|mrs|sar|hr|mosaic|ortho)[^<]*)<\/Name>/gi);
+  await txt("Bhuvan vec2 WMTS capabilities", "https://bhuvan-vec2.nrsc.gov.in/bhuvan/gwc/service/wmts?request=GetCapabilities", /<ows:Identifier>([^<]*(?:sat|imag|liss|carto|awifs|eos|mrs|sar|hr|mosaic|ortho)[^<]*)<\/ows:Identifier>/gi);
+  await txt("Bhuvan ras1 WMTS capabilities", "https://bhuvan-ras1.nrsc.gov.in/mapcache/wmts?request=GetCapabilities", /<ows:Identifier>([^<]+)<\/ows:Identifier>/g);
+  await txt("Bhuvan ras2 WMTS capabilities", "https://bhuvan-ras2.nrsc.gov.in/mapcache/wmts?request=GetCapabilities", /<ows:Identifier>([^<]+)<\/ows:Identifier>/g);
+  await txt("Bhuvan ras2 tilecache layers", "https://bhuvan-ras2.nrsc.gov.in/tilecache/tilecache.py/1.0.0/", /<TileMap[^>]*title="([^"]+)"/g);
+  await txt("VEDAS geoserver WMS capabilities", "https://vedas.sac.gov.in/geoserver/wms?service=WMS&version=1.1.1&request=GetCapabilities", /<Name>([^<]+)<\/Name>/g);
+  await txt("Bhoonidhi STAC root", "https://bhoonidhi-api.nrsc.gov.in/data/collections", /"id"\s*:\s*"([^"]+)"/g);
+  await txt("JAXA Earth API catalog", "https://data.earth.jaxa.jp/stac/cog/v1/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
+  await txt("Maxar Open Data events", "https://maxar-opendata.s3.amazonaws.com/events/catalog.json", /"href"\s*:\s*"\.\/([^"/]+)/g);
+  await txt("Umbra open data STAC", "https://s3.us-west-2.amazonaws.com/umbra-open-data-catalog/stac/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
+  await txt("Capella open data STAC", "https://capella-open-data.s3.us-west-2.amazonaws.com/stac/catalog.json", /"href"\s*:\s*"([^"]+)"/g);
+  await txt("ESA WorldCover (Terrascope) WMTS caps", "https://services.terrascope.be/wmts/v2?service=WMTS&request=GetCapabilities", /<ows:Identifier>(WORLDCOVER[^<]+)<\/ows:Identifier>/g);
+  document.getElementById("st").textContent = "done " + new Date().toISOString();
+})();
+</script></body></html>
